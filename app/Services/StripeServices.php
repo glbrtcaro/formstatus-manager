@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Customers;
+use Laravel\Cashier\Cashier;
+use Laravel\Cashier\Subscription as CashierSubscription;
+use Carbon\Carbon;
+use NumberFormatter;
+
+class StripeServices
+{
+
+    /**
+     * Fetch line-items & product details for a given Stripe subscription ID.
+     */
+    public function getSubscriptionProductNames( string $stripeSubscriptionId ): array
+    {
+        $stripe = Cashier::stripe();
+        $sub    = $stripe->subscriptions->retrieve( $stripeSubscriptionId, [
+            'expand' => [ 'items.data.price.product' ],
+        ] );
+
+        return collect( $sub->items->data )
+            ->map( fn ( $item ) => [
+                'id'          => $item->id,
+                'name'        => $item->price->product->name,
+                'quantity'    => $item->quantity,
+                'unit_amount' => $item->price->unit_amount,
+            ] )
+            ->all();
+    }
+
+    /**
+     * Get the local subscription's start date.
+     */
+    public function getSubscriptionStartDate( CashierSubscription $subscription ): string
+    {
+        // Uses the `created_at` timestamp from your subscriptions table
+        return $subscription
+            ->created_at
+            ->toDateString();
+    }
+
+    /**
+     * Get the date of the next upcoming invoice for a billable model.
+     */
+    public function getNextInvoiceDate( $billable ): string
+    {
+        $invoice = $billable->upcomingInvoice();
+
+        return Carbon::createFromTimestamp( $invoice->period_end )
+                     ->toDateString();
+    }
+
+    /**
+     * Get the total amount due on the next upcoming invoice.
+     */
+    public function getNextInvoiceAmount( $billable ): float
+    {
+        // ① Retrieve the upcoming Stripe Invoice via Cashier’s helper
+        $invoice = $billable->upcomingInvoice();
+
+        // ② Stripe returns `amount_due` in cents; convert to decimal string
+        return $invoice->amount_due / 100;
+    }
+
+    /**
+     * Get the currency code for the next upcoming invoice.
+     */
+    public function getNextInvoiceCurrency( $billable ): string
+    {
+        $invoice = $billable->upcomingInvoice();
+        return strtoupper( $invoice->currency );
+    }
+
+    /**
+     * Get the next invoice amount formatted with the currency symbol.
+     *
+     * Requires PHP’s intl extension for NumberFormatter.
+     */
+    public function getNextInvoiceFormattedAmount( $billable, ?string $locale = null ): string
+    {
+        $invoice  = $billable->upcomingInvoice();
+        $amount   = $invoice->amount_due / 100;
+        $currency = strtoupper( $invoice->currency );
+
+        // Determine locale (e.g. "en_US" or "fil_PH")
+        $locale = $locale ?? config( 'app.locale', 'en_US' );
+
+        $formatter = new NumberFormatter( $locale, NumberFormatter::CURRENCY );
+
+        return $formatter->formatCurrency( $amount, $currency );
+    }
+
+    /**
+     * Get the total number of forms (quantity) across all Stripe subscription items.
+     *
+     * @param Customers $customer
+     * @param string    $name // the name of the subscription (e.g. 'default', 'main', etc.)
+     *
+     * @return int
+     */
+    public function getTotalForms( $customer, string $name = 'default' ): int
+    {
+        // 1. Retrieve the Cashier Subscription model
+        $subscription = $customer->subscription( $name );
+
+        // 2. Return 0 if there's no active subscription
+        if ( !$subscription || $subscription->canceled() ) {
+            return 0;
+        }
+
+        // 3. Ensure the 'items' relationship is loaded (populated via Stripe webhooks)
+        $subscription->loadMissing( 'items' );
+
+        // 4. Return the aggregate quantity Stripe/Cashier stored
+        return (int)$subscription->quantity;
+    }
+}
