@@ -43,7 +43,7 @@ if php artisan migrate:status | grep -q 'Pending'; then
 fi
 
 # Run new migrations
-php artisan migrate --force
+# php artisan migrate --force
 
 # Clear and cache config/routes/views
 php artisan config:clear
@@ -56,10 +56,10 @@ php artisan view:clear
 # php artisan route:cache
 # php artisan view:cache
 
-# Restart Laravel queue workers
-sudo supervisorctl reread
-sudo supervisorctl update
-sudo supervisorctl restart laravel-worker:*
+## Restart Laravel queue workers
+# sudo supervisorctl reread
+# sudo supervisorctl update
+# sudo supervisorctl restart laravel-worker:*
 
 # Set proper permissions
 chmod -R 775 storage bootstrap/cache
