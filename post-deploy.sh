@@ -6,8 +6,20 @@ set -e
 cd "$(dirname "$0")"
 
 # Generate a checksum for the resources/js and resources/css directories
-CURRENT_CHECKSUM=$(find resources/js resources/css -type f \( -name "*.js" -o -name "*.jsx" -o -name "*.ts" -o -name "*.tsx" -o
- -name "*.css" \) -exec md5sum {} \; | md5sum | awk '{print $1}')
+CURRENT_CHECKSUM=$(
+  find resources/js resources/css \
+    -type f \
+    \( \
+      -name "*.js"   -o \
+      -name "*.jsx"  -o \
+      -name "*.ts"   -o \
+      -name "*.tsx"  -o \
+      -name "*.css" \
+    \) \
+    -exec md5sum {} + \
+  | md5sum \
+  | awk '{print $1}'
+)
 LAST_CHECKSUM_FILE=".last_build_checksum"
 
 # Check if the last checksum file exists and read the last checksum
