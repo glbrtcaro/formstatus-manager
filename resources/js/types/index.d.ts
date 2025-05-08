@@ -1,4 +1,5 @@
 import { LucideIcon } from 'lucide-react';
+import { Form } from '@/types/forms';
 import type { Config } from 'ziggy-js';
 
 export interface Auth
@@ -71,6 +72,11 @@ export interface IFlashMessage
     errors?: string[];    // if you ever pass an array of errors
 }
 
+export interface FormsPayload
+{
+    data: Form[];
+}
+
 export type CustomerTypes = {
     id: number;
     name: string;
@@ -82,6 +88,7 @@ export type CustomerTypes = {
     trial_days: number;
     can_exceed_trial_limit: number;
     forms_added: number;
+    forms: FormsPayload;
     status: StatusType;
     stripe_id: string;
     stripe_price: string;

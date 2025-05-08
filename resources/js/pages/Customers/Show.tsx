@@ -11,6 +11,8 @@ import { TrialSettings } from '@/pages/Customers/components/TrialSettings';
 import { SubscriptionCard } from '@/pages/Customers/components/SubscriptionCard';
 import { ProfileCard } from '@/pages/Customers/components/ProfileCard';
 import { AlertDialogComponent } from '@/components/AlertDialog';
+import { Separator } from '@/components/ui/separator';
+import { FormTable } from '@/pages/Customers/Partials/FormTable';
 
 interface Props
 {
@@ -41,11 +43,6 @@ export default function CustomerShow({
         }
     };
 
-    const formatDate = (dateStr?: string) =>
-        dateStr
-            ? new Date(dateStr).toLocaleDateString('en-CA')
-            : '—';
-
     const handleEdit = () => {
         Inertia.get(`/customer-management/${customer.id}/edit`);
     };
@@ -73,7 +70,7 @@ export default function CustomerShow({
                 {/* Header */}
                 <div className="flex items-center justify-between" >
                     <div className="flex items-center space-x-4" >
-                        <h1 className="text-2xl font-bold" >{customer.name}</h1 >
+                        <h1 className="text-3xl font-medium" >{customer.name}</h1 >
                         <StatusBadge status={customer.status} />
                     </div >
                     <div className="flex space-x-2" >
@@ -89,7 +86,7 @@ export default function CustomerShow({
                         />
                     </div >
                 </div >
-
+                <Separator className="my-6" />
                 {/* Profile & Billing Grid & Trial Settings */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6" >
                     {/* Profile */}
@@ -109,6 +106,14 @@ export default function CustomerShow({
                         customer={customer}
                         disable={disableTrialSettings}
                     />
+                </div >
+
+                {/*  Forms  */}
+                <div className="py-12" >
+                    <h1 className="text-2xl" >Forms</h1 >
+                    <span className="text-sm text-muted-foreground" >A list of customer forms added.</span >
+                    <Separator className="my-4" />
+                    <FormTable forms={customer.forms.data} />
                 </div >
             </div >
         </AppLayout >

@@ -49,7 +49,14 @@ class CustomerManagementController extends Controller
      */
     public function show( string $id )
     {
-        $customer = Customers::with( [ 'customerAccounts', 'customerFormsAdded' ] )->findOrFail( $id );
+        $customer = Customers::with( [
+            'customerAccounts',
+            'customerFormsAdded',
+            'form' => function ( $q ) {
+                $q->withMax( 'formChecks', 'created_at' )
+                  ->orderByDesc( 'form_checks_max_created_at' );
+            },
+            'form.formChecks' ] )->findOrFail( $id );
         $customer = new CustomerResource( $customer );
 
         $disableTrialSettings      = $customer->subscribed( 'default' ) || is_null( $customer->email_verified_at );

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Cashier\Billable;
 use Laravel\Cashier\Subscription as CashierSubscription;
@@ -151,6 +152,11 @@ class Customers extends Model
     public function auditLogs()
     {
         return $this->morphMany( AuditLog::class, 'auditable' );
+    }
+
+    public function form(): HasMany
+    {
+        return $this->hasMany( Form::class, 'user_id', 'id' );
     }
 
 }

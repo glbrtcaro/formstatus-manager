@@ -28,6 +28,7 @@ class CustomerResource extends JsonResource
             'forms_added'            => $this->whenLoaded( 'customerFormsAdded', function () {
                 return $this->customerFormsAdded->first()->forms_added ?? 0;
             }, 0 ),
+            'forms'                  => FormResource::collection( $this->whenLoaded( 'form', $this->form ) ),
             'stripe_id'              => $this->stripe_id,
             'stripe_price'           => $this->plan,
             'stripe_status'          => $this->stripe_status,
