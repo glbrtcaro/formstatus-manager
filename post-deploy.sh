@@ -48,6 +48,8 @@ php artisan down
 
 # Install PHP dependencies
 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+php artisan package:discover --no-ansi
+php artisan config:clear --no-ansi
 
 # Optional: Detect and log pending migrations
 if php artisan migrate:status | grep -q 'Pending'; then
