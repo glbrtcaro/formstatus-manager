@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Customers;
+use Illuminate\Support\Facades\Log;
+use Stripe\Exception\InvalidRequestException;
 use Stripe\Invoice as StripeInvoice;
 use Laravel\Cashier\Invoice as CashierInvoice;
 use Carbon\Carbon;
@@ -96,14 +98,24 @@ class StripeInvoiceServices
             return null;
         }
 
-        // fetch the full upcoming invoice with auto-paging
-        $upcoming = StripeInvoice::upcoming(
-            [
-                'customer'     => $customer->stripe_id,
-                'subscription' => $subscription->stripe_id,
-            ],
-            [ 'api_key' => config( 'cashier.secret' ) ]
-        );
+        try {
+            // fetch the full upcoming invoice with auto-paging
+            $upcoming = StripeInvoice::upcoming(
+                [
+                    'customer'     => $customer->stripe_id,
+                    'subscription' => $subscription->stripe_id,
+                ],
+                [ 'api_key' => config( 'cashier.secret' ) ]
+            );
+        } catch ( InvalidRequestException $e ) {
+            Log::warning( 'Stripe subscription not found', [
+                'subscription_id' => $subscription->stripe_id,
+                'error'           => $e->getMessage(),
+            ] );
+
+            return null;
+        }
+
         if ( !$upcoming ) {
             return null;
         }
