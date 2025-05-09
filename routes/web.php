@@ -4,7 +4,9 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\CustomerManagementController;
 
-Route::get( '/', '/dashboard' );
+Route::get( '/', function () {
+    return redirect()->route( 'dashboard' );
+} );
 
 Route::middleware( [ 'auth', 'verified' ] )->group( function () {
 
