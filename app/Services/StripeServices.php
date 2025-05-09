@@ -8,7 +8,6 @@ use Laravel\Cashier\Cashier;
 use Laravel\Cashier\Subscription as CashierSubscription;
 use Carbon\Carbon;
 use NumberFormatter;
-use Stripe\Exception\InvalidRequestException;
 
 class StripeServices
 {
@@ -18,25 +17,10 @@ class StripeServices
      */
     public function getSubscriptionProductNames( string $stripeSubscriptionId ): array
     {
-        // Initialize Stripe client via Cashier
         $stripe = Cashier::stripe();
-
-        try {
-            // Attempt to retrieve the subscription and expand its product details
-            $sub = $stripe->subscriptions->retrieve( $stripeSubscriptionId, [
-                'expand' => [ 'items.data.price.product' ],
-            ] );
-
-        } catch ( InvalidRequestException $e ) {
-            // Log a warning if Stripe can't find the subscription
-            Log::warning( 'Stripe subscription not found', [
-                'subscription_id' => $stripeSubscriptionId,
-                'error'           => $e->getMessage(),
-            ] );
-
-            // Return an empty array so callers can handle “no items” gracefully
-            return [];
-        }
+        $sub    = $stripe->subscriptions->retrieve( $stripeSubscriptionId, [
+            'expand' => [ 'items.data.price.product' ],
+        ] );
 
         return collect( $sub->items->data )
             ->map( fn ( $item ) => [
