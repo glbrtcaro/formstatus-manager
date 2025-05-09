@@ -62,12 +62,39 @@ class StripeServices
     /**
      * Get the date of the next upcoming invoice for a billable model.
      */
-    public function getNextInvoiceDate( $billable ): string
+    public function getNextInvoiceDate( $billable ): ?string
     {
-        $invoice = $billable->upcomingInvoice();
+        try {
+            // Attempt to fetch the upcoming invoice
+            $invoice = $billable->upcomingInvoice();
+        } catch ( InvalidRequestException $e ) {
+            // Log when Stripe lookup fails
+            Log::warning( 'Failed to retrieve upcoming invoice', [
+                'billable_id' => $billable->stripe_id,
+                'error'       => $e->getMessage(),
+            ] );
+            return null;
+        }
 
-        return Carbon::createFromTimestamp( $invoice->period_end )
-                     ->toDateString();
+        // Log and bail if there really is no upcoming invoice
+        if ( !$invoice || !isset( $invoice->period_end ) ) {
+            Log::info( 'No upcoming invoice available', [
+                'billable_id' => $billable->stripe_id,
+            ] );
+            return null;
+        }
+
+        // Convert period_end timestamp to a Y-m-d string
+        $nextInvoiceDate = Carbon::createFromTimestamp( $invoice->period_end )
+                                 ->toDateString();
+
+        // Log the successfully retrieved next invoice date
+        Log::info( 'Next invoice date retrieved', [
+            'billable_id'       => $billable->stripe_id,
+            'next_invoice_date' => $nextInvoiceDate,
+        ] );
+
+        return $nextInvoiceDate;
     }
 
     /**
