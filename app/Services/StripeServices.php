@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Customers;
-use Illuminate\Support\Facades\Log;
 use Laravel\Cashier\Cashier;
 use Laravel\Cashier\Subscription as CashierSubscription;
 use Carbon\Carbon;
@@ -17,8 +16,10 @@ class StripeServices
      */
     public function getSubscriptionProductNames( string $stripeSubscriptionId ): array
     {
+        // Initialize Stripe client via Cashier
         $stripe = Cashier::stripe();
-        $sub    = $stripe->subscriptions->retrieve( $stripeSubscriptionId, [
+
+        $sub = $stripe->subscriptions->retrieve( $stripeSubscriptionId, [
             'expand' => [ 'items.data.price.product' ],
         ] );
 
@@ -59,43 +60,11 @@ class StripeServices
      */
     public function getNextInvoiceAmount( $billable ): float
     {
-        // 1) Guard missing Stripe customer ID
-        if ( empty( $billable->stripe_id ) ) {
-            Log::warning( 'Missing stripe_id when retrieving next invoice amount', [
-                'billable_class' => get_class( $billable ),
-                'billable_key'   => $billable->stripe_id ?? null,
-            ] );
-            return 0.0;
-        }
+        // ① Retrieve the upcoming Stripe Invoice via Cashier’s helper
+        $invoice = $billable->upcomingInvoice();
 
-        // 2) Fetch upcoming invoice, catching Stripe exceptions
-        try {
-            $invoice = $billable->upcomingInvoice();
-        } catch ( InvalidRequestException $e ) {
-            Log::warning( 'Failed to fetch upcoming invoice for amount', [
-                'stripe_id' => $billable->stripe_id,
-                'error'     => $e->getMessage(),
-            ] );
-            return 0.0;
-        }
-
-        // 3) Handle null or missing amount_due
-        if ( !$invoice || !isset( $invoice->amount_due ) ) {
-            Log::info( 'No upcoming invoice or missing amount_due', [
-                'stripe_id' => $billable->stripe_id,
-                'invoice'   => $invoice,
-            ] );
-            return 0.0;
-        }
-
-        // 4) Convert cents to dollars and log
-        $amount = $invoice->amount_due / 100;
-        Log::info( 'Next invoice amount retrieved', [
-            'stripe_id' => $billable->stripe_id,
-            'amount'    => $amount,
-        ] );
-
-        return $amount;
+        // ② Stripe returns `amount_due` in cents; convert to decimal string
+        return $invoice->amount_due / 100;
     }
 
     /**
@@ -103,43 +72,8 @@ class StripeServices
      */
     public function getNextInvoiceCurrency( $billable ): string
     {
-        // 1) Guard missing Stripe customer ID
-        if ( empty( $billable->stripe_id ) ) {
-            Log::warning( 'Missing stripe_id when retrieving next invoice currency', [
-                'billable_class' => get_class( $billable ),
-                'billable_key'   => $billable->stripe_id ?? null,
-            ] );
-            return '';
-        }
-
-        // 2) Fetch upcoming invoice, catching Stripe exceptions
-        try {
-            $invoice = $billable->upcomingInvoice();
-        } catch ( InvalidRequestException $e ) {
-            Log::warning( 'Failed to fetch upcoming invoice for currency', [
-                'stripe_id' => $billable->stripe_id,
-                'error'     => $e->getMessage(),
-            ] );
-            return '';
-        }
-
-        // 3) Handle null or missing currency
-        if ( !$invoice || !isset( $invoice->currency ) ) {
-            Log::info( 'No upcoming invoice or missing currency field', [
-                'stripe_id' => $billable->stripe_id,
-                'invoice'   => $invoice,
-            ] );
-            return '';
-        }
-
-        // 4) Uppercase and log
-        $currency = strtoupper( $invoice->currency );
-        Log::info( 'Next invoice currency retrieved', [
-            'stripe_id' => $billable->stripe_id,
-            'currency'  => $currency,
-        ] );
-
-        return $currency;
+        $invoice = $billable->upcomingInvoice();
+        return strtoupper( $invoice->currency );
     }
 
     /**
@@ -147,56 +81,18 @@ class StripeServices
      *
      * Requires PHP’s intl extension for NumberFormatter.
      */
-    public function getNextInvoiceFormattedAmount( $billable, ?string $locale = null ): ?string
+    public function getNextInvoiceFormattedAmount( $billable, ?string $locale = null ): string
     {
-        // 1) Bail early if there's no Stripe customer ID
-        if ( empty( $billable->stripe_id ) ) {
-            Log::warning( 'Missing stripe_id on billable when formatting upcoming invoice amount', [
-                'billable_class' => get_class( $billable ),
-                'billable_id'    => $billable->id ?? null,
-            ] );
-            return null;
-        }
-
-        // 2) Attempt to fetch the upcoming invoice from Stripe
-        try {
-            $invoice = $billable->upcomingInvoice();
-        } catch ( InvalidRequestException $e ) {
-            Log::warning( 'Stripe upcomingInvoice() lookup failed', [
-                'stripe_id' => $billable->stripe_id,
-                'error'     => $e->getMessage(),
-            ] );
-            return null;
-        }
-
-        // 3) Guard against a null return or missing fields
-        if ( !$invoice || !isset( $invoice->amount_due, $invoice->currency ) ) {
-            Log::info( 'No upcoming invoice or missing amount/currency on upcomingInvoice()', [
-                'stripe_id' => $billable->stripe_id,
-                'invoice'   => $invoice,
-            ] );
-            return null;
-        }
-
-        // 4) Compute numeric amount and uppercase currency code
+        $invoice  = $billable->upcomingInvoice();
         $amount   = $invoice->amount_due / 100;
         $currency = strtoupper( $invoice->currency );
 
-        // 5) Determine locale for formatting
-        $locale    = $locale ?? config( 'app.locale', 'en_US' );
+        // Determine locale (e.g. "en_US" or "fil_PH")
+        $locale = $locale ?? config( 'app.locale', 'en_US' );
+
         $formatter = new NumberFormatter( $locale, NumberFormatter::CURRENCY );
-        $formatted = $formatter->formatCurrency( $amount, $currency );
 
-        // 6) Log the successful formatting
-        Log::info( 'Formatted upcoming invoice amount', [
-            'stripe_id'        => $billable->stripe_id,
-            'amount_due'       => $amount,
-            'currency'         => $currency,
-            'formatted_amount' => $formatted,
-            'locale'           => $locale,
-        ] );
-
-        return $formatted;
+        return $formatter->formatCurrency( $amount, $currency );
     }
 
     /**
@@ -207,40 +103,20 @@ class StripeServices
      *
      * @return int
      */
-    public function getTotalForms( Customers $customer, string $name = 'default' ): int
+    public function getTotalForms( $customer, string $name = 'default' ): int
     {
-        try {
-            $subscription = $customer->subscription( $name );
-        } catch ( \Exception $e ) {
-            Log::error( 'Failed to retrieve subscription', [
-                'customer_id' => $customer->id,
-                'name'        => $name,
-                'error'       => $e->getMessage(),
-            ] );
-            return 0;
-        }
+        // 1. Retrieve the Cashier Subscription model
+        $subscription = $customer->subscription( $name );
 
+        // 2. Return 0 if there's no active subscription
         if ( !$subscription || $subscription->canceled() ) {
-            Log::info( 'No active subscription for total forms', [
-                'customer_id'  => $customer->id,
-                'subscription' => $name,
-            ] );
             return 0;
         }
 
-        // If you want to sum *all* item quantities:
+        // 3. Ensure the 'items' relationship is loaded (populated via Stripe webhooks)
         $subscription->loadMissing( 'items' );
-        $total = $subscription->items->sum( fn ( $item ) => $item->quantity );
 
-        // Or, if you truly only ever use the single `quantity` column:
-        // $total = (int) $subscription->quantity;
-
-        Log::info( 'Calculated total forms', [
-            'customer_id'  => $customer->id,
-            'subscription' => $name,
-            'total_forms'  => $total,
-        ] );
-
-        return $total;
+        // 4. Return the aggregate quantity Stripe/Cashier stored
+        return (int)$subscription->quantity;
     }
 }
