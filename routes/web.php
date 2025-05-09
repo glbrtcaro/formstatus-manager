@@ -5,7 +5,7 @@ use Inertia\Inertia;
 use App\Http\Controllers\CustomerManagementController;
 
 Route::get( '/', function () {
-    return Inertia::render( 'dashboard' );
+    return redirect()->route( 'login' );
 } )->name( 'home' );
 
 Route::middleware( [ 'auth', 'verified' ] )->group( function () {
