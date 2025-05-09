@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Customers;
+use Illuminate\Support\Facades\Log;
 use Laravel\Cashier\Cashier;
 use Laravel\Cashier\Subscription as CashierSubscription;
 use Carbon\Carbon;
