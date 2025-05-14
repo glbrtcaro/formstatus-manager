@@ -84,8 +84,8 @@ class StripeInvoiceServices
     /**
      * Fetch and format the upcoming Stripe invoice preview for a user.
      *
-     * @param User   $user
-     * @param string $subscriptionName // e.g. 'default'
+     * @param Customers $customer
+     * @param string    $subscriptionName // e.g. 'default'
      *
      * @return array|null
      */
@@ -104,7 +104,7 @@ class StripeInvoiceServices
             ],
             [ 'api_key' => config( 'cashier.secret' ) ]
         );
-        
+
         if ( !$upcoming ) {
             return null;
         }

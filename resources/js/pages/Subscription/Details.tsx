@@ -58,7 +58,7 @@ export default function Details({ customer, subscription, upcoming_invoice, tier
                     </div >
                     <Separator orientation="vertical" />
                     <div >
-                        <h5 className="text-muted-foreground mb-2" >Total Forms</h5 >
+                        <h5 className="text-muted-foreground mb-2" >Billed Forms</h5 >
                         <span className="flex justify-center" >{subscription.quantity}</span >
                     </div >
                 </div >

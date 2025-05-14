@@ -35,19 +35,7 @@ export default function UpcomingInvoiceTable({ upcoming_invoice, tiers }: Props)
         // 2) secondary: highest amount first (so positive > negative)
         return b.amount - a.amount;
     });
-
-    // // 1) Extract all tier numbers from the descriptions:
-    // const tiers = Array.from(
-    //     new Set(
-    //         pricingLines
-    //             .map(l => {
-    //                 const match = l.description.match(/\(Tier (\d+)/);
-    //                 return match ? parseInt(match[1], 10) : null;
-    //             })
-    //             .filter((t): t is number => t !== null)
-    //     )
-    // ).sort((a, b) => a - b);
-
+    
     const pairedLines: [typeof pricingLines[0], typeof pricingLines[0]?][] = [];
     for (let i = 0; i < pricingLines.length; i += 2) {
         pairedLines.push([pricingLines[i], pricingLines[i + 1]]);
